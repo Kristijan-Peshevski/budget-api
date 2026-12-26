@@ -12,6 +12,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -21,19 +22,31 @@ import java.util.List;
 public class GlobalExceptionHandler {
 
     // 404
-    @ExceptionHandler({ContractNotFoundException.class, UserNotFoundException.class})
+    @ExceptionHandler({
+            ContractNotFoundException.class,
+            InvoiceNotFoundException.class,
+            UserNotFoundException.class
+    })
     public ResponseEntity<ErrorResponse> handleNotFound(RuntimeException ex, HttpServletRequest req) {
         return build(HttpStatus.NOT_FOUND, ex.getMessage(), req, null);
     }
 
     // 409
-    @ExceptionHandler({EmailAlreadyExistsException.class, ContractHasInvoicesException.class})
+    @ExceptionHandler({
+            EmailAlreadyExistsException.class,
+            ContractHasInvoicesException.class,
+            DataIntegrityViolationException.class
+    })
     public ResponseEntity<ErrorResponse> handleConflict(RuntimeException ex, HttpServletRequest req) {
         return build(HttpStatus.CONFLICT, ex.getMessage(), req, null);
     }
 
     // 400
-    @ExceptionHandler({InsufficientContractBalanceException.class, InvalidResetTokenException.class})
+    @ExceptionHandler({
+            InsufficientContractBalanceException.class,
+            InvalidContractPeriodException.class,
+            InvalidResetTokenException.class
+    })
     public ResponseEntity<ErrorResponse> handleBadRequest(RuntimeException ex, HttpServletRequest req) {
         return build(HttpStatus.BAD_REQUEST, ex.getMessage(), req, null);
     }

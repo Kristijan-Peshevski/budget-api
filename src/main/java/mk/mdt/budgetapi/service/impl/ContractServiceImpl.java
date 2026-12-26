@@ -7,10 +7,13 @@ import mk.mdt.budgetapi.dto.ContractResponse;
 import mk.mdt.budgetapi.entity.Contract;
 import mk.mdt.budgetapi.exception.ContractHasInvoicesException;
 import mk.mdt.budgetapi.exception.InsufficientContractBalanceException;
+import mk.mdt.budgetapi.exception.InvalidContractPeriodException;
 import mk.mdt.budgetapi.mapper.ContractMapper;
 import mk.mdt.budgetapi.repository.ContractRepository;
 import mk.mdt.budgetapi.repository.InvoiceRepository;
 import mk.mdt.budgetapi.service.ContractService;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -38,8 +41,15 @@ public class ContractServiceImpl implements ContractService {
     }
 
     @Override
+    public Page<ContractResponse> findPage(String search, Pageable pageable) {
+        return contractRepository.findByContractNameContainingIgnoreCase(search.trim(), pageable)
+                .map(contractMapper::toContractResponse);
+    }
+
+    @Override
     @Transactional
     public ContractResponse create(ContractRequest contractRequest) {
+        validatePeriod(contractRequest);
         Contract contract = contractMapper.toContract(contractRequest);
 
         contract.setRemainingAmount(contract.getTotalAmount());
@@ -50,6 +60,7 @@ public class ContractServiceImpl implements ContractService {
     @Override
     @Transactional
     public Optional<ContractResponse> update(Long id, ContractRequest contractRequest) {
+        validatePeriod(contractRequest);
         return contractRepository
                 .findWithLockById(id)
                 .map(existingContract -> {
@@ -73,6 +84,12 @@ public class ContractServiceImpl implements ContractService {
 
                     return contractMapper.toContractResponse(contractRepository.save(existingContract));
                 });
+    }
+
+    private void validatePeriod(ContractRequest request) {
+        if (request.endDate().isBefore(request.startDate())) {
+            throw new InvalidContractPeriodException();
+        }
     }
 
     @Override
