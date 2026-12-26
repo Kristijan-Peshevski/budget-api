@@ -5,6 +5,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import mk.mdt.budgetapi.dto.ErrorResponse;
 import mk.mdt.budgetapi.dto.ErrorResponse.FieldValidationError;
+import mk.mdt.budgetapi.exception.BudgetConflictException;
+import mk.mdt.budgetapi.exception.BudgetNotFoundException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -25,6 +27,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler({
             ContractNotFoundException.class,
             InvoiceNotFoundException.class,
+            BudgetNotFoundException.class,
             UserNotFoundException.class
     })
     public ResponseEntity<ErrorResponse> handleNotFound(RuntimeException ex, HttpServletRequest req) {
@@ -35,10 +38,23 @@ public class GlobalExceptionHandler {
     @ExceptionHandler({
             EmailAlreadyExistsException.class,
             ContractHasInvoicesException.class,
-            DataIntegrityViolationException.class
+            BudgetConflictException.class
     })
     public ResponseEntity<ErrorResponse> handleConflict(RuntimeException ex, HttpServletRequest req) {
         return build(HttpStatus.CONFLICT, ex.getMessage(), req, null);
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ErrorResponse> handleDataConflict(
+            DataIntegrityViolationException ex,
+            HttpServletRequest req
+    ) {
+        return build(
+                HttpStatus.CONFLICT,
+                "The request conflicts with an existing record.",
+                req,
+                null
+        );
     }
 
     // 400

@@ -7,11 +7,14 @@ Clone `budget-api` and `budget-ui` into sibling directories. From the
 
 ```dotenv
 MYSQL_ROOT_PASSWORD=choose-a-local-root-password
-MYSQL_DATABASE=budgetapi
-MYSQL_USER=budget
+MYSQL_DATABASE=choose-a-database-name
+MYSQL_USER=choose-a-database-username
 MYSQL_PASSWORD=choose-a-local-database-password
 JWT_SECRET_KEY=replace-with-a-generated-base64-key
 ```
+
+Choose values for `MYSQL_DATABASE` and `MYSQL_USER`; Compose requires both and
+uses them to configure MySQL and the API connection.
 
 Generate a 256-bit Base64 JWT key in Windows PowerShell:
 
@@ -39,6 +42,20 @@ To stop the containers while keeping database data, run
 `docker compose down`. To remove the database volume as well, run
 `docker compose down --volumes`; this permanently deletes the saved local
 database contents.
+
+## Annual budget workflow
+
+Only users with the existing `ROLE_ADMINISTRATOR` role can create or approve
+annual budgets. New registrations receive the regular user role; administrator
+access must be granted by a trusted operator. Self-registration cannot grant
+administrator access.
+
+An administrator submits a fiscal year, amount, and source/approval reference to
+create a draft. A different administrator must approve it. Regular users see
+approved budgets only, and the dashboard uses approved budget records for its
+annual budget figure. The current workflow allows one budget record per fiscal
+year and does not permit editing an approved record; a formal amendment workflow
+would be a separate feature.
 
 ## Paginated list endpoints
 
