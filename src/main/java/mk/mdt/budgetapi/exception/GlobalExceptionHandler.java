@@ -5,8 +5,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import mk.mdt.budgetapi.dto.ErrorResponse;
 import mk.mdt.budgetapi.dto.ErrorResponse.FieldValidationError;
-import mk.mdt.budgetapi.exception.BudgetConflictException;
-import mk.mdt.budgetapi.exception.BudgetNotFoundException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -14,7 +13,6 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
-import org.springframework.dao.DataIntegrityViolationException;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -30,7 +28,10 @@ public class GlobalExceptionHandler {
             BudgetNotFoundException.class,
             UserNotFoundException.class
     })
-    public ResponseEntity<ErrorResponse> handleNotFound(RuntimeException ex, HttpServletRequest req) {
+    public ResponseEntity<ErrorResponse> handleNotFound(
+            RuntimeException ex,
+            HttpServletRequest req
+    ) {
         return build(HttpStatus.NOT_FOUND, ex.getMessage(), req, null);
     }
 
@@ -40,7 +41,10 @@ public class GlobalExceptionHandler {
             ContractHasInvoicesException.class,
             BudgetConflictException.class
     })
-    public ResponseEntity<ErrorResponse> handleConflict(RuntimeException ex, HttpServletRequest req) {
+    public ResponseEntity<ErrorResponse> handleConflict(
+            RuntimeException ex,
+            HttpServletRequest req
+    ) {
         return build(HttpStatus.CONFLICT, ex.getMessage(), req, null);
     }
 
@@ -63,25 +67,37 @@ public class GlobalExceptionHandler {
             InvalidContractPeriodException.class,
             InvalidResetTokenException.class
     })
-    public ResponseEntity<ErrorResponse> handleBadRequest(RuntimeException ex, HttpServletRequest req) {
+    public ResponseEntity<ErrorResponse> handleBadRequest(
+            RuntimeException ex,
+            HttpServletRequest req
+    ) {
         return build(HttpStatus.BAD_REQUEST, ex.getMessage(), req, null);
     }
 
     // 401
     @ExceptionHandler(InvalidCredentialsException.class)
-    public ResponseEntity<ErrorResponse> handleInvalidCredentials(InvalidCredentialsException ex, HttpServletRequest req) {
+    public ResponseEntity<ErrorResponse> handleInvalidCredentials(
+            InvalidCredentialsException ex,
+            HttpServletRequest req
+    ) {
         return build(HttpStatus.UNAUTHORIZED, ex.getMessage(), req, null);
     }
 
     // 401
     @ExceptionHandler(JwtException.class)
-    public ResponseEntity<ErrorResponse> handleInvalidJwt(JwtException ex, HttpServletRequest req) {
+    public ResponseEntity<ErrorResponse> handleInvalidJwt(
+            JwtException ex,
+            HttpServletRequest req
+    ) {
         return build(HttpStatus.UNAUTHORIZED, "Invalid or expired token.", req, null);
     }
 
     // 400
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ErrorResponse> handleValidation(MethodArgumentNotValidException ex, HttpServletRequest req) {
+    public ResponseEntity<ErrorResponse> handleValidation(
+            MethodArgumentNotValidException ex,
+            HttpServletRequest req
+    ) {
         List<FieldValidationError> errors = ex.getBindingResult().getFieldErrors().stream()
                 .map(e -> new FieldValidationError(e.getField(), e.getDefaultMessage()))
                 .toList();
@@ -89,24 +105,59 @@ public class GlobalExceptionHandler {
     }
 
     // 400
-    @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
-    public ResponseEntity<ErrorResponse> handleMalformed(Exception ex, HttpServletRequest req) {
+    @ExceptionHandler({
+            HttpMessageNotReadableException.class,
+            MethodArgumentTypeMismatchException.class
+    })
+    public ResponseEntity<ErrorResponse> handleMalformed(
+            Exception ex,
+            HttpServletRequest req
+    ) {
         return build(HttpStatus.BAD_REQUEST, "Malformed request.", req, null);
+    }
+
+    // 503
+    @ExceptionHandler(EmailSendException.class)
+    public ResponseEntity<ErrorResponse> handleEmailFailure(
+            EmailSendException ex,
+            HttpServletRequest req
+    ) {
+        log.error("Email sending failed on {}", req.getRequestURI(), ex);
+        return build(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "Unable to send email. Please try again later.",
+                req,
+                null
+        );
     }
 
     // 500
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<ErrorResponse> handleUnexpected(Exception ex, HttpServletRequest req) {
+    public ResponseEntity<ErrorResponse> handleUnexpected(
+            Exception ex,
+            HttpServletRequest req
+    ) {
         log.error("Unexpected error on {}", req.getRequestURI(), ex);
         return build(HttpStatus.INTERNAL_SERVER_ERROR, "Unexpected error occurred.", req, null);
     }
 
-    private ResponseEntity<ErrorResponse> build(HttpStatus status, String message,
-                                                HttpServletRequest req,
-                                                List<FieldValidationError> fieldErrors) {
+    private ResponseEntity<ErrorResponse> build(
+            HttpStatus status,
+            String message,
+            HttpServletRequest req,
+            List<FieldValidationError> fieldErrors
+    ) {
+        if (status.is4xxClientError()) {
+            log.warn("{} on {}: {}", status.value(), req.getRequestURI(), message);
+        }
         ErrorResponse body = new ErrorResponse(
-                LocalDateTime.now(), status.value(), status.getReasonPhrase(),
-                message, req.getRequestURI(), fieldErrors);
+                LocalDateTime.now(),
+                status.value(),
+                status.getReasonPhrase(),
+                message,
+                req.getRequestURI(),
+                fieldErrors
+        );
         return ResponseEntity.status(status).body(body);
     }
 }
